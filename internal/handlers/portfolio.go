@@ -1,10 +1,14 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 	"portfolio-rebalancer/internal/models"
+	"portfolio-rebalancer/internal/services"
+	"portfolio-rebalancer/internal/storage"
+	"time"
 )
 
 // HandlePortfolio handles new portfolio creation requests (feel free to update the request parameter/model)
@@ -27,7 +31,18 @@ func HandlePortfolio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: Add Logic here
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+
+	if err := storage.SavePortfolio(ctx, p); err != nil {
+		slog.Error("Unable to save portfolio",
+			slog.Any("portfolio", p),
+			slog.String("error", err.Error()),
+		)
+
+		http.Error(w, "Something went wrong", http.StatusInternalServerError)
+		return
+	}
 
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(p)
@@ -49,9 +64,32 @@ func HandleRebalance(w http.ResponseWriter, r *http.Request) {
 	var req models.UpdatedPortfolio
 	json.NewDecoder(r.Body).Decode(&req)
 
-	log.Println("HandleRebalance==", req)
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	userID := req.UserID
 
-	// TODO: Add Logic here
+	originalPortfolio, err := storage.GetPortfolio(ctx, userID)
+	if err != nil {
+		slog.Error("Unable to get user's portfolio",
+			slog.Any("req", req),
+			slog.String("error", err.Error()),
+		)
+
+		http.Error(w, "Something went wrong", http.StatusBadRequest)
+		return
+	}
+
+	rebalanceTransactions := services.CalculateRebalance(userID, req.NewAllocation, originalPortfolio.Allocation)
+
+	if err := storage.SaveRebalanceTransactions(ctx, rebalanceTransactions); err != nil {
+		slog.Error("Unable to save rebalance transactions",
+			slog.Any("req", req),
+			slog.String("error", err.Error()),
+		)
+
+		http.Error(w, "Something went wrong", http.StatusInternalServerError)
+		return
+	}
 
 	w.WriteHeader(http.StatusOK)
 }

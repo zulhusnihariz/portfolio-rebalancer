@@ -13,6 +13,8 @@ services:
       - KAFKA_BROKER=kafka:9092
       - KAFKA_TOPIC=rebalance
       - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - ELASTICSEARCH_USERNAME=elastic
+      - ELASTICSEARCH_PASSWORD=portfolio_rebalancer
 
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.5.0
@@ -20,6 +22,7 @@ services:
     environment:
       - discovery.type=single-node
       - xpack.security.enabled=false
+      - ELASTIC_PASSWORD=portfolio_rebalancer
     ports:
       - "9200:9200"
 
@@ -39,3 +42,4 @@ services:
       - ALLOW_PLAINTEXT_LISTENER=yes
     depends_on:
       - zookeeper
+	request.c
